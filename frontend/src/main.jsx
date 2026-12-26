@@ -21,19 +21,30 @@ function App() {
     {toast && <div role="status" className={`fixed right-4 top-4 z-10 rounded-lg p-3 text-white ${toast.error ? 'bg-red-700' : 'bg-emerald-700'}`}>{toast.text}</div>}
     {!user ? <Routes><Route path="/login" element={<Login />} /><Route path="/register" element={<Login register />} /><Route path="*" element={<Navigate to="/login" replace />} /></Routes>
       : <div className="min-h-screen md:flex">
-        <nav className="flex gap-1 overflow-x-auto border-slate-800 bg-slate-900 p-3 md:w-52 md:flex-col md:border-r">
-          <b className="p-2 text-sky-400">DeployDesk</b>
-          {NAV.filter((n) => admin || !n[3]).map(([to, text, Icon]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex items-center gap-2 rounded-lg p-2 text-sm ${isActive ? 'bg-sky-600 text-white' : ''}`}><Icon size={16} />{text}</NavLink>)}
-          <button className="p-2 text-left text-sm text-slate-400" onClick={signOut}>Log out</button>
+        <nav className="border-b border-slate-800 bg-slate-900/95 p-3 md:sticky md:top-0 md:flex md:h-screen md:w-60 md:shrink-0 md:flex-col md:border-b-0 md:border-r md:p-5">
+          <div className="mb-3 flex items-center justify-between md:mb-8">
+            <b className="px-2 text-lg font-bold tracking-tight text-sky-400">DeployDesk</b>
+            <span className="hidden rounded-full border border-slate-700 px-2.5 py-1 text-xs capitalize text-slate-400 md:block">{user.role}</span>
+          </div>
+          <div className="flex gap-1 overflow-x-auto md:flex-col">
+            {NAV.filter((n) => admin || !n[3]).map(([to, text, Icon]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${isActive ? 'bg-sky-500/15 text-sky-300' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100'}`}><Icon size={17} />{text}</NavLink>)}
+          </div>
+          <div className="mt-4 flex items-center justify-between border-t border-slate-800 pt-4 md:mt-auto">
+            <div className="min-w-0 px-2">
+              <p className="truncate text-sm font-medium text-slate-200">{user.name}</p>
+              <p className="truncate text-xs text-slate-500">{user.email}</p>
+            </div>
+            <button className="btn-secondary min-h-9 px-3 text-xs" onClick={signOut}>Log out</button>
+          </div>
         </nav>
-        <main className="min-w-0 flex-1 p-4 md:p-6"><Routes>
+        <main className="min-w-0 flex-1 p-4 md:p-8"><div className="mx-auto w-full max-w-7xl"><Routes>
           <Route path="/" element={<Dashboard />} />
           {['projects', 'deployments', 'incidents'].map((t) => [<Route key={t} path={`/${t}`} element={<List key={t} type={t} />} />, <Route key={t + 'd'} path={`/${t}/:id`} element={<Detail key={t} type={t} />} />])}
           <Route path="/insights" element={<Insights />} />
           {admin && <><Route path="/activity" element={<Activities />} /><Route path="/users" element={<Users />} /></>}
           <Route path="/profile" element={<Profile />} />
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes></main>
+        </Routes></div></main>
       </div>}
   </BrowserRouter></Toast.Provider></Auth.Provider>;
 }
