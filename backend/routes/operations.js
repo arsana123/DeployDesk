@@ -39,7 +39,7 @@ router.patch('/deployments/:id/status', async (req, res) => {
   const doc = await Deployment.findOneAndUpdate(
     { _id: current._id, status: current.status },
     { status, errorMessage, ...(status !== 'running' && { completedAt: new Date() }) },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!doc) throw new ApiError(409, 'Status changed, retry');
   await s.logActivity(req.user, `marked ${status}`, 'deployment', doc);
@@ -54,9 +54,15 @@ router.post('/incidents', async (req, res) => {
 router.patch('/incidents/:id', async (req, res) => {
   const doc = await findScoped(Incident, req.user, req.params.id);
   const changes = s.pick(req.body, ['title', 'description', 'severity', 'status', 'resolutionNotes', 'assignee']);
-  if (changes.assignee) {
+  if (changes.assignee !== undefined) {
     if (req.user.role !== 'admin') throw new ApiError(403, 'Only admins assign incidents');
-    if (!(await User.exists({ _id: changes.assignee }))) throw new ApiError(400, 'Unknown assignee');
+    if (changes.assignee !== null) {
+      if (!(await User.exists({ _id: changes.assignee }))) throw new ApiError(400, 'Unknown assignee');
+      if (!(await Project.exists({
+        _id: doc.project,
+        $or: [{ owner: changes.assignee }, { members: changes.assignee }],
+      }))) throw new ApiError(400, 'Assignee must belong to the project');
+    }
   }
   doc.set(changes);
   if (['resolved', 'closed'].includes(doc.status)) {

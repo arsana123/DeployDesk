@@ -1,135 +1,92 @@
-DeployDesk: Cloud Deployment & Engineering Operations Platform
+# DeployDesk
 
-A MERN application that lets a development team organise projects, track deployments, manage incidents and review engineering activity in one place.
+DeployDesk is a MERN application for organizing projects, simulated deployments, incidents, and engineering activity. Deployment status changes are stored in MongoDB; the app does not deploy to real infrastructure.
 
-Deployments are simulated. Status changes are made by hand and stored in MongoDB. Nothing is deployed to real infrastructure.
+## Features
 
-Problem
+- Admin-managed projects, team membership, users, and activity history
+- Developer access to projects they own or belong to, with project-scoped deployments and incidents
+- Dashboard metrics, deployment and incident insights, search, filters, and pagination
+- Deployment workflow: pending, running, successful or failed; successful deployments can be rolled back
+- Incident reporting, status updates, resolution notes, and admin assignment
 
-Project details, deployment results and incident follow-ups often end up in separate tools or chat threads. DeployDesk keeps them linked to the project they belong to.
+## Architecture
 
-Features and functionality
-Authentication: registration, login, logout and saved sessions.
-Roles: admins manage projects, users, assignments and deletions. Developers see projects they own or belong to, and work on their deployments and incidents.
-Dashboard: project, deployment and incident counts, a deployment results chart, a severity chart and recent records.
-Projects: create, view, edit, delete, search and filter. A project with deployments or incidents cannot be deleted.
-Deployments: create, filter and move through controlled states.
-Incidents: report, assign, update, resolve with notes, delete, search and filter.
-Insights: failed deployments, unresolved critical incidents and recent history.
-Admin: activity logs, role changes and user deletion.
-Main workflow
-An admin creates a project and adds developers.
-A developer creates a deployment: pending → running → successful | failed. A successful one can be rolled_back.
-A developer reports an incident and an admin assigns it.
-The incident is resolved with resolution notes.
-Technologies
-Layer	Tools
-Frontend	React 18, Vite 6, React Router 6, Tailwind CSS 4, Axios, Recharts, Lucide
-Backend	Node.js, Express 5, Mongoose 8, JWT, bcryptjs, Helmet, CORS, express-rate-limit
-Database	MongoDB
-Testing	Vitest, Supertest, a Node end-to-end script
-Architecture
-React (Vite, :5173) → /api proxy → Express (:5000) → Mongoose → MongoDB
+React (Vite) calls the Express API through the `/api` development proxy. Express applies security middleware and authentication, route handlers use Mongoose models, and MongoDB stores users, projects, deployments, incidents, and activity logs.
 
-A request passes through Helmet, CORS and JSON parsing, then authentication (except /api/auth), a route handler, and a central error handler.
+## Technology
 
-backend/
-  config/       database connection
-  models/       User, Project, Deployment, Incident, ActivityLog
-  routes/       auth, projects, operations (deployments, incidents, dashboard, users)
-  middleware/   authentication, admin check, errors
-  services/     access rules, state transitions, pagination, activity logging
-  tests/        unit/API tests and end-to-end script
-frontend/src/
-  api.js        Axios client and interceptors
-  ui.jsx        shared table, form, pager and hooks
-  resources.js  field and column configuration
-  pages.jsx     list and detail screens
-  views.jsx     dashboard, insights, users, login, profile
-  main.jsx      routing and layout
-Data relationships
+| Layer | Stack |
+|---|---|
+| Frontend | React 18.3, Vite 6.4, React Router 6, Tailwind CSS 4, Axios, Recharts, Lucide |
+| Backend | Node.js 20.19+, Express 5, Mongoose 9.13.6, MongoDB Node driver 7.9.1, JWT, bcryptjs, Helmet, CORS, express-rate-limit |
+| Testing | Vitest 5.1.2, Supertest 7.3.2, Node.js E2E script |
 
-A project has an owner and members (users). Deployments and incidents each reference one project. A deployment records who triggered it, an incident can have an assignee, and each activity log records the acting user.
+## Setup
 
-Setup
+Requirements: Node.js 20.19.0 or later and MongoDB local or Atlas.
 
-Requirements: Node.js 20.6 or later, and MongoDB running locally or a MongoDB Atlas connection string.
+From the repository root, configure and start the backend:
 
-git clone <YOUR_REPOSITORY_URL>
-cd <REPOSITORY_FOLDER>/backend
-npm install
-cp .env.example .env
-Variable	Purpose
-PORT	API port. Keep 5000, which the frontend proxy expects
-MONGODB_URI	MongoDB connection string
-JWT_SECRET	Long random string
-CLIENT_ORIGIN	Allowed frontend origin
-ADMIN_EMAIL, ADMIN_PASSWORD	Admin account created by the seed script
-Run
-
-Terminal 1, from backend:
-
+```powershell
+cd backend
+npm ci
+Copy-Item .env.example .env
 npm run seed
 npm start
+```
 
-Terminal 2, from the repository root:
+Set `MONGODB_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in `backend/.env`. The example values are for local development and tests. In production, the API refuses to start if the JWT secret or admin credentials are missing or still set to their example values. The seed script does not perform this production check, so do not run it with example credentials in a production environment.
 
+In another terminal:
+
+```powershell
 cd frontend
-npm install
+npm ci
 npm run dev
+```
 
-Open http://localhost:5173 and log in with your admin credentials. New registrations are developers.
+Open `http://localhost:5173`. New registrations receive the developer role.
 
-API
+## API and access
 
-All routes start with /api. All except auth need Authorization: Bearer <token>.
+All API paths are under `/api`; all routes except registration and login require a bearer token. Project reads and project operations are scoped to projects the signed-in user owns or belongs to. Project and user administration is admin-only. Only admins may assign incidents, and the assignee must exist and own or belong to the incident's project.
 
-Method and path	Access
-POST /auth/register, POST /auth/login	Public
-GET /projects, GET /projects/:id	Admin, owner or member
-POST /projects, PATCH and DELETE /projects/:id	Admin
-GET, POST /deployments; GET /deployments/:id	Project access
-PATCH /deployments/:id/status	Project access
-GET, POST /incidents; GET, PATCH /incidents/:id	Project access (assigning: admin)
-DELETE /incidents/:id	Admin
-GET /dashboard	Signed in, scoped to own projects
-GET /activities, GET /users; PATCH, DELETE /users/:id	Admin
-Security notes
+## Security and verification
 
-Passwords are hashed with bcrypt and never returned. Tokens expire after 8 hours and authentication routes are rate limited. The token is stored in localStorage, which is simple but exposed to XSS. Logout removes it from the browser; there is no server-side revocation.
+Passwords are bcrypt-hashed, JWTs expire after eight hours, and authentication routes are rate-limited. The browser stores its token in `localStorage`, which is exposed to XSS, and logout does not revoke tokens server-side.
 
-Testing and debugging
-cd backend
-npm test
+Run backend tests with:
 
-The 3 tests cover missing tokens, invalid registration and login input, and deployment transitions.
+```powershell
+npm --prefix backend test
+```
 
-The end-to-end script makes 30 API checks. With both servers running, use a test database seeded with the admin credentials from .env.example, then run node tests/e2e.mjs from backend.
+Latest verified result: **3 test files and 12 tests passed**. The E2E script is `backend/tests/e2e.mjs`; it needs MongoDB, the API, Vite, and a seeded local admin. No E2E result or manual browser test is claimed.
 
-Results during development: 3/3 tests and 30/30 API checks passed, and npm run build succeeded.
+## AI development experience
 
-Bug found and fixed: the user list returned HTTP 500 because pagination tried to populate an empty field path. The end-to-end script caught it, and population now runs only when a field is given.
+Claude generated the initial application and tests. CodeZero was used to trace the frontend-to-database request flow, review authentication and dependencies, add production environment validation and tests, and update vulnerable dependency versions. The latest recorded backend test run passed; no browser test or E2E run is recorded.
 
-Screenshots
+## CodeZero activity
 
-TO ADD: dashboard, project details, deployment details and incident details, or a link to a short demo video.
+| Work | CodeZero contribution | Verification evidence / current status |
+|---|---|---|
+| Understand request flow and architecture | Traced the React API client, Express middleware/routes, services, Mongoose models, and database connection. | Reviewed the current source; no runtime workflow result is claimed. |
+| Review authentication and dependencies | Reviewed JWT/password handling, access checks, package manifests, lockfile, and reported audit findings. | Current manifests and lockfile specify Mongoose 9.13.6, MongoDB driver 7.9.1, and Vitest 5.1.2; no post-upgrade audit result is claimed. |
+| Restrict incident assignments to project members | Added admin-only assignment checks, user existence validation, and project owner/member validation. | The API tests cover owner, member, outsider, unknown user, and non-admin cases; all 12 backend tests pass. |
+| Add access-control test coverage | Added automated API cases for incident assignment authorization and E2E checks for project owner/member/outsider assignment. | The backend suite passes 3 files and 12 tests. The E2E script has not been run. |
+| Add production environment validation | Added production checks for missing/example JWT and admin credentials, called before API startup, with configuration tests. | The backend suite passes 3 files and 12 tests, including the configuration and assignment API tests. |
+| Upgrade vulnerable dependencies | Updated backend Mongoose/Vitest versions and lockfile, replaced the deprecated Mongoose update-result option, and updated the Node.js requirement. | The current dependency versions are recorded above; no post-upgrade audit or E2E result is claimed. |
 
-AI development experience
+## Known limitations
 
-The initial code and tests were generated with Claude (Anthropic).
+- No frontend test suite, date-range filters, or sorting controls; the profile page is read-only.
+- Project and user selectors load at most 100 entries.
+- Assignment and resolution are recorded as general incident updates.
+- The frontend bundle is not code-split.
+- The browser workflow has not been manually tested, and the E2E script has not been run in this verification.
 
-TO ADD: two or three sentences on how you used Code0, what it did well and where you had to correct it.
+## Screenshots
 
-Code0 tasks
-Task	How Code0 helped	What I verified independently	Outcome
-Understand the request flow	TO FILL	TO FILL	TO FILL
-Review authentication and dependencies	TO FILL	TO FILL	TO FILL
-Restrict incident assignees to project members	TO FILL	TO FILL	TO FILL
-Add a test for unassigned developer access	TO FILL	TO FILL	TO FILL
-Known limitations
-The interface has not yet had a manual browser test, and there are no frontend tests.
-No date-range filters or sorting controls, and the profile page is read-only.
-Incidents can be assigned to users outside the project.
-Assignment and resolution are logged as general incident updates.
-Project and user dropdowns load at most 100 entries.
-The frontend bundle is not code-split.
+**Screenshots not added yet.** Add dashboard, project, deployment, and incident screenshots here before submission.
